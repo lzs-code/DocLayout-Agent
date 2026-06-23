@@ -33,6 +33,8 @@ with col2:
         st.session_state.output_text = ""
     if "final_result" not in st.session_state:
         st.session_state.final_result = ""
+    if "thinking_log" not in st.session_state:
+        st.session_state.thinking_log = []
 
     if start_btn:
         if not uploaded_file:
@@ -51,25 +53,32 @@ with col2:
 
             # 运行 Agent 并捕获控制台输出
             output_buffer = io.StringIO()
+            thinking_list = []
             with st.spinner("Agent 正在执行排版任务，请稍候..."):
                 with contextlib.redirect_stdout(output_buffer):
                     try:
-                        result = run_agent(task)
+                        result, thinking_list = run_agent(task, thinking_log=thinking_list)
                     except Exception as e:
                         result = f"执行出错：{e}"
-                    # 输出重定向也会捕获 print，需要额外捕获 input 调用
-                    # 这里用临时文件保存结果以防万一
+                        thinking_list.append(f"执行出错：{e}")
 
             st.session_state.output_text = output_buffer.getvalue()
             st.session_state.final_result = result
+            st.session_state.thinking_log = thinking_list
 
             # 清理上传的文件
             if os.path.exists(save_path):
                 os.remove(save_path)
 
-    # 显示执行过程
+    # 显示 Agent 的思考过程
+    if st.session_state.thinking_log:
+        with st.expander("🧠 Agent 的思考过程", expanded=False):
+            for line in st.session_state.thinking_log:
+                st.text(line)
+
+    # 显示完整执行日志
     if st.session_state.output_text:
-        with st.expander("🔍 执行过程（点击展开）", expanded=True):
+        with st.expander("🔍 完整执行日志（点击展开）", expanded=False):
             st.code(st.session_state.output_text, language="text")
 
     # 显示最终结果
